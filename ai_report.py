@@ -2132,8 +2132,39 @@ def cmd_weekly(args):
     rule_counts = _count_memory_rules(logs_dir / "MEMORY.md")
     total_rules = sum(rule_counts.values())
 
-    lines = [f"# 周报 {start} ~ {end}\n", "## 一、本周概览\n",
-             "| 日期 | session 数 |\n|------|----------|"]
+    # ── Knowledge delta is the weekly's main body: it is the only content no
+    # other artifact carries (dailies have the work, daily-health the counts) ──
+    lines = [f"# 周报 {start} ~ {end}\n", "## 一、本周知识库变化\n"]
+    lines.append(f"- **SOUL.md**: 本周新增 {len(soul_new)} 条观察")
+    for e in soul_new:
+        lines.append(f"  - {e}")
+    lines.append(f"- **MEMORY.md**: 现 {total_rules} 条规则，本周有新证据支撑 {len(mem_fresh)} 条")
+    for e in mem_fresh:
+        lines.append(f"  - {e}")
+    if lesson_new:
+        lines.append(f"- **LESSONS.md**: 本周新增 {len(lesson_new)} 条教训: {', '.join(lesson_new)}")
+    lines.append("")
+
+    # ── LLM: one atomic synthesis over the week's daily reports — highlights
+    # and week-scale follow-ups only; per-project detail stays in the dailies ──
+    parts = []
+    d = start
+    while d <= end:
+        rp = _report_month_dir(reports_dir, d) / f"{d}.md"
+        if rp.exists():
+            text = rp.read_text(encoding="utf-8")
+            if len(text) > WEEKLY_MAX_REPORT_CHARS:
+                text = _truncate_utf8(text, WEEKLY_MAX_REPORT_CHARS) + "\n\n...(当日日报截断)"
+            parts.append(f"## {d} 日报\n\n{text}")
+        d += timedelta(days=1)
+    summary = ""
+    if parts:
+        summary = call_engine("\n\n---\n\n".join(parts), WEEKLY_SYSTEM, allow_chunking=False)
+        lines.append(summary.rstrip() + "\n")
+
+    # ── Mechanical stats, appendix ──
+    lines.append("## 二、本周概览\n")
+    lines.append("| 日期 | session 数 |\n|------|----------|")
     d = start
     while d <= end:
         lines.append(f"| {d} | {per_day.get(d, 0)} |")
@@ -2151,35 +2182,6 @@ def cmd_weekly(args):
         if tail_projects:
             lines.append(f"| 其他 {len(tail_projects)} 项 | {sum(c for _, c in tail_projects)} |")
         lines.append("")
-
-    lines.append("## 二、本周知识库变化\n")
-    lines.append(f"- **SOUL.md**: 本周新增 {len(soul_new)} 条观察")
-    for e in soul_new:
-        lines.append(f"  - {e}")
-    lines.append(f"- **MEMORY.md**: 现 {total_rules} 条规则，本周有新证据支撑 {len(mem_fresh)} 条")
-    for e in mem_fresh:
-        lines.append(f"  - {e}")
-    if lesson_new:
-        lines.append(f"- **LESSONS.md**: 本周新增 {len(lesson_new)} 条教训: {', '.join(lesson_new)}")
-    lines.append("")
-
-    # ── LLM: one atomic synthesis over the week's daily reports ──
-    parts = []
-    d = start
-    while d <= end:
-        rp = _report_month_dir(reports_dir, d) / f"{d}.md"
-        if rp.exists():
-            text = rp.read_text(encoding="utf-8")
-            if len(text) > WEEKLY_MAX_REPORT_CHARS:
-                text = _truncate_utf8(text, WEEKLY_MAX_REPORT_CHARS) + "\n\n...(当日日报截断)"
-            parts.append(f"## {d} 日报\n\n{text}")
-        d += timedelta(days=1)
-    summary = ""
-    if parts:
-        summary = call_engine("\n\n---\n\n".join(parts), WEEKLY_SYSTEM, allow_chunking=False)
-        lines.append(summary.rstrip() + "\n")
-    else:
-        lines.append("## 三、本周工作汇总\n\n本周无日报。\n")
 
     content = "\n".join(lines)
     out_path.write_text(content, encoding="utf-8")

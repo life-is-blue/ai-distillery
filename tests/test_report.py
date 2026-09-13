@@ -1355,6 +1355,8 @@ class TestCmdWeekly(unittest.TestCase):
             self.assertIn("本周有新证据支撑 1 条", content)
             self.assertIn("new-lesson", content)
             self.assertIn("LLM 摘要", content)
+            # Knowledge delta is the main body; stats are an appendix at the end
+            self.assertLess(content.index("本周知识库变化"), content.index("本周概览"))
             # File keeps tables but caps the project list at 15 + aggregate tail
             self.assertIn("| 其他 2 项 | 2 |", content)
             # One atomic synthesis call over the daily reports
