@@ -16,6 +16,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
+from ai_sanitize import sanitize
+
 
 def load_dotenv(path: Path = None):
     """Minimal .env loader — no dependencies."""
@@ -140,7 +142,11 @@ def call_engine(content: str, system: str, max_tokens: int = 4000, allow_chunkin
     that ask the LLM to produce ONE complete, non-repeating document (e.g. a
     holistic rewrite/persona synthesis) MUST pass allow_chunking=False, or a
     chunked call produces N complete-but-conflicting documents joined together.
+
+    Content and system prompt are redacted here — the single chokepoint for all
+    LLM egress (both codex and HTTP backends).
     """
+    content, system = sanitize(content), sanitize(system)
     if _codex_enabled():
         result = _call_codex(content, system)
         if result:

@@ -29,6 +29,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from ai_engine import load_dotenv, call_engine, _codex_enabled
+from ai_sanitize import sanitize
 from ai_prompts import (
     REPORT_SYSTEM, SOUL_SYSTEM, DISTILL_SYSTEM, GROUNDING_SYSTEM,
     LESSONS_SYSTEM, SOUL_SKELETON, LESSONS_SKELETON, MEMORY_SKELETON,
@@ -1921,6 +1922,10 @@ def _wecom_send(markdown: str, label: str) -> bool:
     if not webhook:
         print(f"WECOM_WEBHOOK_URL not set, skip {label}", file=sys.stderr)
         return False
+    # Final egress gate: redaction can expand text, so re-check the byte cap.
+    markdown = sanitize(markdown)
+    if len(markdown.encode("utf-8")) > WECOM_MAX_BYTES:
+        markdown = _truncate_utf8(markdown, WECOM_MAX_BYTES)
     body = json.dumps({"msgtype": "markdown", "markdown": {"content": markdown}}).encode()
     req = Request(webhook, data=body, headers={"Content-Type": "application/json"})
     try:
@@ -1950,7 +1955,7 @@ def cmd_push(args):
     )
     if not reports:
         print("No reports found", file=sys.stderr); return
-    report_text = reports[0].read_text(encoding="utf-8")
+    report_text = sanitize(reports[0].read_text(encoding="utf-8"))
     if len(report_text.encode("utf-8")) > WECOM_MAX_BYTES:
         web_url = _repo_web_url(logs_dir, reports[0].relative_to(logs_dir).as_posix())
         footer = f"\n\n...\n\n> 完整日报: {web_url}" if web_url else "\n\n...\n\n> 完整日报见服务器"
@@ -1980,7 +1985,7 @@ def cmd_alert(args):
                 tail = fh.read().decode("utf-8", errors="ignore")
         except OSError as e:
             tail = f"(log unreadable: {e})"
-        tail = "\n".join(tail.splitlines()[-12:])
+        tail = sanitize("\n".join(tail.splitlines()[-12:]))
 
     host = os.environ.get("HOSTNAME") or platform.node() or "unknown-host"
     lines = [

@@ -58,6 +58,7 @@ scripts/extract-gene.sh plan-before-act
 | `make setup` | New machine deployment: check Python, create .env, verify imports, install cron |
 | `make backfill-soul` | Rerun soul extraction on top 8 historical dates (for pk accumulation) |
 | `make test` | Run test suite |
+| `make scan-secrets` | Scan staged files for plaintext credentials (reports pattern names only) |
 | `make install-cron` | Install cron for one role: `CRON_ROLE=leader` (default, 08:47) or `collector` (07:47). Auto-resolves codex/python3/git/make paths into the cron PATH; override time via `CRON_HOUR`/`CRON_MINUTE` |
 | `make uninstall-cron` | Remove cron job |
 
@@ -78,6 +79,7 @@ ai-distillery/                       ai-memory/ (= ai-memory repo clone)
 
 Three files split by change-axis: engine (low freq) / prompts (mid freq) / pipeline (high freq).
 ai-memory/ IS the ai-memory repository — all cmd_* write directly, sync-memory commits and pushes.
+`ai-memory/.gitignore` keeps raw session dirs local-only; only derived knowledge (SOUL/MEMORY/LESSONS/AGENTS/reports/genes/knowledge) is tracked and synced.
 
 ## Multi-machine roles
 

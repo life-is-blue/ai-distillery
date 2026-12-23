@@ -1,4 +1,4 @@
-.PHONY: test clean harvest migrate-flat-sessions pull-memory collector leader report push soul dream distill lessons gene-health daily interventions weekly sync-memory install-cron uninstall-cron backfill-soul setup
+.PHONY: test clean scan-secrets harvest migrate-flat-sessions pull-memory collector leader report push soul dream distill lessons gene-health daily interventions weekly sync-memory install-cron uninstall-cron backfill-soul setup
 
 LOGS     := $(CURDIR)/ai-memory
 CONVERTER := python3 ai_log_converter.py
@@ -10,6 +10,11 @@ test:
 
 clean:
 	rm -rf __pycache__ tests/__pycache__
+
+# Pre-commit / CI gate: scan staged files for plaintext credentials.
+# Reports pattern names only — never echoes the matched secret.
+scan-secrets:
+	@python3 ai_sanitize.py --staged
 
 harvest:
 	@# --- Gemini ---
